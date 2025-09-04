@@ -16,6 +16,7 @@ import AnomalyDetectionWidget from './components/AnomalyDetectionWidget';
 import Icon from '../../components/AppIcon';
 import Button from '../../components/ui/Button';
 import realtimeService from '../../services/realtimeService';
+import * as supabase from '../../services/supabaseClient';
 
 const RealTimeMonitoringDashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -35,162 +36,6 @@ const RealTimeMonitoringDashboard = () => {
   const [error, setError] = useState(null);
   const alertsWebSocketRef = useRef(null);
 
-  // Real-time threats data
-  const realThreats = [
-    {
-      id: 1,
-      type: "Storm Surge",
-      severity: "critical",
-      description: "Significant storm surge detected approaching Miami Beach coastline with potential 8-12 foot water elevation.",
-      location: "Miami Beach, FL",
-      timestamp: "2 min ago",
-      affectedArea: "15.2 sq km",
-      lat: 25.7617,
-      lng: -80.1918
-    },
-    {
-      id: 2,
-      type: "Coastal Erosion",
-      severity: "high",
-      description: "Accelerated erosion patterns observed along Outer Banks due to recent storm activity.",
-      location: "Outer Banks, NC",
-      timestamp: "15 min ago",
-      affectedArea: "8.7 sq km",
-      lat: 35.5585,
-      lng: -75.4665
-    },
-    {
-      id: 3,
-      type: "Pollution Alert",
-      severity: "moderate",
-      description: "Elevated nitrogen levels detected in Chesapeake Bay indicating potential agricultural runoff.",
-      location: "Chesapeake Bay, MD",
-      timestamp: "1 hour ago",
-      affectedArea: "23.4 sq km",
-      lat: 38.3026,
-      lng: -76.4922
-    },
-    {
-      id: 4,
-      type: "Algal Bloom",
-      severity: "high",
-      description: "Harmful algal bloom expansion detected in Gulf Coast waters affecting marine ecosystem.",
-      location: "Gulf Coast, TX",
-      timestamp: "3 hours ago",
-      affectedArea: "45.8 sq km",
-      lat: 29.3013,
-      lng: -94.8850
-    }
-  ];
-
-  // Real sensor data
-  const realSensors = [
-    {
-      id: 1,
-      name: "Buoy Station Alpha",
-      type: "Wave Height",
-      status: "online",
-      lastUpdate: "30 sec ago",
-      value: "4.2",
-      unit: "ft",
-      lat: 25.7617,
-      lng: -80.1918
-    },
-    {
-      id: 2,
-      name: "Tide Gauge Beta",
-      type: "Water Level",
-      status: "online",
-      lastUpdate: "1 min ago",
-      value: "2.8",
-      unit: "ft",
-      lat: 25.7907,
-      lng: -80.1300
-    },
-    {
-      id: 3,
-      name: "Weather Station Gamma",
-      type: "Wind Speed",
-      status: "warning",
-      lastUpdate: "5 min ago",
-      value: "35",
-      unit: "mph",
-      lat: 25.7400,
-      lng: -80.2200
-    },
-    {
-      id: 4,
-      name: "Salinity Monitor Delta",
-      type: "Water Quality",
-      status: "offline",
-      lastUpdate: "2 hours ago",
-      value: "N/A",
-      unit: "ppt",
-      lat: 25.7700,
-      lng: -80.1800
-    }
-  ];
-
-  // Real-time alerts
-  const realAlerts = [
-    {
-      id: 1,
-      title: "Storm Surge Warning",
-      description: "Critical storm surge conditions expected within 6 hours",
-      severity: "critical",
-      location: "Miami-Dade County",
-      timestamp: new Date(Date.now() - 120000)
-    },
-    {
-      id: 2,
-      title: "High Wind Advisory",
-      description: "Sustained winds 35+ mph with gusts up to 50 mph",
-      severity: "high",
-      location: "Outer Banks",
-      timestamp: new Date(Date.now() - 900000)
-    },
-    {
-      id: 3,
-      title: "Water Quality Alert",
-      description: "Elevated pollution levels detected in monitoring zone",
-      severity: "moderate",
-      location: "Chesapeake Bay",
-      timestamp: new Date(Date.now() - 3600000)
-    }
-  ];
-
-  // Real anomaly data
-  const realAnomalies = [
-    {
-      id: 1,
-      type: "temperature",
-      parameter: "Water Temperature",
-      description: "Unusual temperature spike detected in monitoring zone",
-      confidence: 92,
-      currentValue: "84.2",
-      expectedValue: "78.5",
-      deviation: 7.3,
-      unit: "°F",
-      location: "Station Alpha",
-      detectedAt: "10 min ago",
-      model: "TempAnom-v2.1"
-    },
-    {
-      id: 2,
-      type: "salinity",
-      parameter: "Salinity Levels",
-      description: "Abnormal salinity fluctuation indicating potential freshwater influx",
-      confidence: 87,
-      currentValue: "28.4",
-      expectedValue: "35.2",
-      deviation: -19.3,
-      unit: "ppt",
-      location: "Station Beta",
-      detectedAt: "25 min ago",
-      model: "SalAnom-v1.8"
-    }
-  ];
-
   // Initialize dashboard with real-time data
   useEffect(() => {
     const initializeDashboard = async () => {
@@ -198,15 +43,25 @@ const RealTimeMonitoringDashboard = () => {
         setLoading(true);
         setError(null);
         
-        // Fetch initial weather data
-        const initialWeather = await realtimeService.getCurrentWeather(25.7617, -80.1918);
-        setWeatherData(initialWeather);
-        
-        // Set initial data
-        setThreats(realThreats);
-        setSensors(realSensors);
-        setActiveAlerts(realAlerts);
-        setAnomalies(realAnomalies);
+        // Fetch all data from Supabase
+        const [weather, threatsData, sensorsData, alertsData, anomaliesData] = await Promise.all([
+          realtimeService.getCurrentWeather(25.7617, -80.1918),
+          supabase.getThreats(),
+          supabase.getSensors(),
+          supabase.getAlerts(),
+          supabase.getAnomalies()
+        ]);
+
+        setWeatherData(weather);
+        setThreats(threatsData);
+        setSensors(sensorsData);
+        setActiveAlerts(alertsData);
+        setAnomalies(anomaliesData);
+
+        // If there's no data, maybe populate with some defaults for demonstration
+        if (threatsData.length === 0) {
+            console.log("No threats found in DB, consider seeding data.");
+        }
         
         // Connect to alerts WebSocket
         alertsWebSocketRef.current = realtimeService.connectAlertsWebSocket();
@@ -216,7 +71,7 @@ const RealTimeMonitoringDashboard = () => {
         };
       } catch (err) {
         console.error('Error initializing dashboard:', err);
-        setError('Failed to load dashboard data');
+        setError('Failed to load dashboard data. Check your Supabase connection and configuration.');
       } finally {
         setLoading(false);
       }
@@ -224,22 +79,10 @@ const RealTimeMonitoringDashboard = () => {
 
     initializeDashboard();
 
-    // Simulate real-time updates
+    // Real-time updates can be handled by Supabase Realtime in the future
+    // For now, we'll keep a simple refresh timer
     const interval = setInterval(() => {
       setLastUpdate(new Date());
-      
-      // Simulate new alerts
-      if (Math.random() > 0.7) {
-        const newAlert = {
-          id: Date.now(),
-          title: "New Alert",
-          description: "New coastal threat detected",
-          severity: Math.random() > 0.5 ? "moderate" : "high",
-          location: "Coastal Zone",
-          timestamp: new Date()
-        };
-        setActiveAlerts(prev => [newAlert, ...prev.slice(0, 4)]);
-      }
     }, 30000); // Update every 30 seconds
 
     return () => {
@@ -263,15 +106,25 @@ const RealTimeMonitoringDashboard = () => {
       setLoading(true);
       setError(null);
       
-      // Refresh weather data
-      const updatedWeather = await realtimeService.getCurrentWeather(25.7617, -80.1918);
-      setWeatherData(updatedWeather);
-      
-      // Update last refresh time
+      // Re-fetch all data from Supabase
+      const [weather, threatsData, sensorsData, alertsData, anomaliesData] = await Promise.all([
+        realtimeService.getCurrentWeather(25.7617, -80.1918),
+        supabase.getThreats(),
+        supabase.getSensors(),
+        supabase.getAlerts(),
+        supabase.getAnomalies()
+      ]);
+
+      setWeatherData(weather);
+      setThreats(threatsData);
+      setSensors(sensorsData);
+      setActiveAlerts(alertsData);
+      setAnomalies(anomaliesData);
+
       setLastUpdate(new Date());
     } catch (err) {
       console.error('Error refreshing data:', err);
-      setError('Failed to refresh data');
+      setError('Failed to refresh data. Check your Supabase connection.');
     } finally {
       setLoading(false);
     }

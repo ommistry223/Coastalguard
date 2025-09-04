@@ -16,6 +16,7 @@ const MapContainer = ({
   const [locationWatchId, setLocationWatchId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [map, setMap] = useState(null);
+  const [mapError, setMapError] = useState(null);
   const [markers, setMarkers] = useState([]);
   const [weatherData, setWeatherData] = useState(null);
   const [threatAnalysis, setThreatAnalysis] = useState(null);
@@ -148,7 +149,10 @@ const MapContainer = ({
       script.defer = true;
       
       script.onerror = () => {
-        console.error('Error loading Google Maps script');
+        const errorMessage = 'Failed to load Google Maps. Please check your network connection and ensure your VITE_GOOGLE_MAPS_API_KEY is valid.';
+        console.error(errorMessage);
+        console.error('For more info on API keys, visit: https://developers.google.com/maps/documentation/javascript/get-api-key');
+        setMapError(errorMessage);
         setLoading(false);
       };
       
@@ -611,8 +615,18 @@ const MapContainer = ({
         style={{ width: '100%', height: '100%' }}
       />
       
+      {/* Map Error Display */}
+      {mapError && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-destructive/90 text-destructive-foreground p-8 text-center">
+            <Icon name="AlertTriangle" size={48} className="mb-4" />
+            <h2 className="text-2xl font-bold mb-2">Map Error</h2>
+            <p className="max-w-md">{mapError}</p>
+            <p className="max-w-md mt-2 text-sm">Please update it in your <code className="bg-destructive-foreground/20 px-1 py-0.5 rounded">.env</code> file.</p>
+        </div>
+      )}
+
       {/* Map Loading Indicator */}
-      {loading && (
+      {!mapError && loading && (
         <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-card border border-border rounded-lg px-3 py-1 shadow-elevation-1">
           <div className="flex items-center space-x-2">
             <Icon name="Loader" size={12} className="animate-spin" />
@@ -622,7 +636,7 @@ const MapContainer = ({
       )}
       
       {/* Data Refreshing Indicator */}
-      {isDataRefreshing && (
+      {!mapError && isDataRefreshing && (
         <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-card border border-border rounded-lg px-3 py-1 shadow-elevation-1 z-20">
           <div className="flex items-center space-x-2">
             <Icon name="RefreshCw" size={12} className="animate-spin" />
@@ -632,7 +646,7 @@ const MapContainer = ({
       )}
       
       {/* Location Notification */}
-      {locationNotification && (
+      {!mapError && locationNotification && (
         <div className={`absolute top-16 left-1/2 transform -translate-x-1/2 bg-card border border-border rounded-lg p-3 shadow-elevation-3 max-w-sm z-50 ${
           locationNotification.type === 'critical' ? 'animate-pulse border-destructive' : 
           locationNotification.type === 'high' ? 'border-orange-500' : 
@@ -662,7 +676,7 @@ const MapContainer = ({
       )}
       
       {/* Threat Analysis Panel */}
-      {threatAnalysis && (
+      {!mapError && threatAnalysis && (
         <div className="absolute top-4 right-4 bg-card border border-border rounded-lg p-3 shadow-elevation-2 max-w-xs">
           <div className="flex items-start">
             <div className={`flex-shrink-0 mt-1 w-3 h-3 rounded-full mr-2 ${
@@ -688,7 +702,7 @@ const MapContainer = ({
       )}
       
       {/* Detailed Location Data Panel */}
-      {detailedLocationData && (
+      {!mapError && detailedLocationData && (
         <div className="absolute top-4 left-4 bg-card border border-border rounded-lg p-3 shadow-elevation-2 max-w-xs">
           <div className="flex items-center justify-between mb-2">
             <h4 className="font-medium text-foreground text-sm">Location Details</h4>
@@ -738,7 +752,7 @@ const MapContainer = ({
       )}
       
       {/* Weather Data Panel - moved to bottom right */}
-      {weatherData && (
+      {!mapError && weatherData && (
         <div className="absolute bottom-12 right-4 bg-card border border-border rounded-lg p-3 shadow-elevation-2">
           <h4 className="font-medium text-foreground text-sm mb-2">Current Weather</h4>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
@@ -763,7 +777,7 @@ const MapContainer = ({
       )}
 
       {/* Update Delay Selector */}
-      <div className="absolute bottom-12 left-4 bg-card border border-border rounded-lg p-2 shadow-elevation-1">
+      {!mapError && <div className="absolute bottom-12 left-4 bg-card border border-border rounded-lg p-2 shadow-elevation-1">
         <div className="flex items-center space-x-2">
           <span className="text-xs text-muted-foreground">Update Delay:</span>
           <select 
@@ -776,10 +790,10 @@ const MapContainer = ({
             <option value="10000">10 seconds</option>
           </select>
         </div>
-      </div>
+      </div>}
       
       {/* Map Status Bar */}
-      <div className="absolute bottom-0 left-0 right-0 bg-card/90 backdrop-blur-sm border-t border-border p-2">
+      {!mapError && <div className="absolute bottom-0 left-0 right-0 bg-card/90 backdrop-blur-sm border-t border-border p-2">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center space-x-4">
             <span>Active Layers: {Object.values(activeLayers)?.filter(Boolean)?.length}</span>
@@ -798,7 +812,7 @@ const MapContainer = ({
             </button>
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 };

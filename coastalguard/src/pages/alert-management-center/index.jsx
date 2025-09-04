@@ -13,6 +13,7 @@ import RealTimeAlertForm from './components/RealTimeAlertForm';
 import Icon from '../../components/AppIcon';
 import Button from '../../components/ui/Button';
 import realtimeService from '../../services/realtimeService';
+import * as supabase from '../../services/supabaseClient';
 
 const AlertManagementCenter = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -24,7 +25,7 @@ const AlertManagementCenter = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Mock alert templates
+  // Mock alert templates - can be moved to Supabase later
   const mockTemplates = [
     {
       id: 1,
@@ -52,52 +53,24 @@ const AlertManagementCenter = () => {
     }
   ];
 
-  // Mock active alerts
-  const mockAlerts = [
-    {
-      id: 1,
-      title: "Storm Surge Warning",
-      description: "Critical storm surge conditions expected within 6 hours",
-      severity: "critical",
-      location: "Miami-Dade County",
-      category: "weather",
-      timestamp: new Date(Date.now() - 120000),
-      status: "active"
-    },
-    {
-      id: 2,
-      title: "High Wind Advisory",
-      description: "Sustained winds 35+ mph with gusts up to 50 mph",
-      severity: "high",
-      location: "Outer Banks",
-      category: "weather",
-      timestamp: new Date(Date.now() - 900000),
-      status: "active"
-    },
-    {
-      id: 3,
-      title: "Water Quality Alert",
-      description: "Elevated pollution levels detected in monitoring zone",
-      severity: "moderate",
-      location: "Chesapeake Bay",
-      category: "pollution",
-      timestamp: new Date(Date.now() - 3600000),
-      status: "resolved"
-    }
-  ];
-
   useEffect(() => {
     const initializeAlerts = async () => {
       try {
         setLoading(true);
         setError(null);
         
-        // In a real app, this would fetch from an API
-        setTemplates(mockTemplates);
-        setAlerts(mockAlerts);
+        const [fetchedAlerts, fetchedTemplates] = await Promise.all([
+            supabase.getAlerts(),
+            // Templates are still mocked for now
+            Promise.resolve(mockTemplates)
+        ]);
+
+        setAlerts(fetchedAlerts);
+        setTemplates(fetchedTemplates);
+
       } catch (err) {
         console.error('Error initializing alerts:', err);
-        setError('Failed to load alert data');
+        setError('Failed to load alert data. Check Supabase connection.');
       } finally {
         setLoading(false);
       }
@@ -108,22 +81,29 @@ const AlertManagementCenter = () => {
 
   const handleSendRealTimeAlert = async (alertData) => {
     try {
-      // Send alert through real-time service
-      await realtimeService.sendAlert(alertData);
+      // 1. Save the alert to the database
+      const newAlertFromDB = await supabase.createAlert({
+        title: alertData.title,
+        description: alertData.description,
+        severity: alertData.severity,
+        location: alertData.location
+      });
+
+      if (newAlertFromDB && newAlertFromDB.length > 0) {
+        const persistedAlert = { ...newAlertFromDB[0], status: "active" };
+
+        // 2. Send the persisted alert through the real-time service
+        await realtimeService.sendAlert(persistedAlert);
       
-      // Add to local alerts list
-      const newAlert = {
-        id: Date.now(),
-        ...alertData,
-        timestamp: new Date(),
-        status: "active"
-      };
+        // 3. Add the new, persisted alert to the local state
+        setAlerts(prev => [persistedAlert, ...prev]);
+        setShowRealTimeForm(false);
       
-      setAlerts(prev => [newAlert, ...prev]);
-      setShowRealTimeForm(false);
-      
-      // Show success message
-      console.log('Alert sent successfully');
+        console.log('Alert sent and persisted successfully');
+      } else {
+          throw new Error('Failed to persist alert to the database.');
+      }
+
     } catch (err) {
       console.error('Error sending alert:', err);
       throw new Error('Failed to send alert');
